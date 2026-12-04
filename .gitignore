@@ -1,0 +1,17 @@
+# Local credentials and private configuration
+secrets.yaml
+*.secrets.yaml
+.env
+.env.*
+
+# ESPHome / PlatformIO build output
+.esphome/
+.pioenvs/
+.piolibdeps/
+build/
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
