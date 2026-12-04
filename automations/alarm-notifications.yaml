@@ -1,25 +1,25 @@
-alias: Alarmanlage - Benachrichtigungen
-description: Example notifications for Alarmo and motion sensor B3
+alias: Alarm Notifications
+description: Example notifications for an Alarmo panel and a motion sensor
 mode: queued
 
 triggers:
   - trigger: state
-    entity_id: alarm_control_panel.alarmo
+    entity_id: alarm_control_panel.your_alarm_panel
     to: armed_away
     id: away
 
   - trigger: state
-    entity_id: alarm_control_panel.alarmo
+    entity_id: alarm_control_panel.your_alarm_panel
     to: armed_home
     id: home
 
   - trigger: state
-    entity_id: alarm_control_panel.alarmo
+    entity_id: alarm_control_panel.your_alarm_panel
     to: disarmed
     id: disarmed
 
   - trigger: state
-    entity_id: binary_sensor.bewegungsmelder_b3_occupancy
+    entity_id: binary_sensor.your_motion_sensor
     to: "on"
     id: motion
 
@@ -29,25 +29,25 @@ actions:
           - condition: trigger
             id: away
         sequence:
-          - action: notify.claus_handy
+          - action: notify.your_phone
             data:
-              message: "🔴 Alarmanlage aktiviert: ABWESEND (Away)."
+              message: "🔴 Alarm system armed: AWAY."
 
       - conditions:
           - condition: trigger
             id: home
         sequence:
-          - action: notify.claus_handy
+          - action: notify.your_phone
             data:
-              message: "🏠 Alarmanlage aktiviert: ZUHAUSE (Home)."
+              message: "🏠 Alarm system armed: HOME."
 
       - conditions:
           - condition: trigger
             id: disarmed
         sequence:
-          - action: notify.claus_handy
+          - action: notify.your_phone
             data:
-              message: "🟢 Alarmanlage deaktiviert."
+              message: "🟢 Alarm system disarmed."
 
       - conditions:
           - condition: trigger
@@ -55,12 +55,14 @@ actions:
           - condition: or
             conditions:
               - condition: state
-                entity_id: alarm_control_panel.alarmo
+                entity_id: alarm_control_panel.your_alarm_panel
                 state: armed_away
               - condition: state
-                entity_id: alarm_control_panel.alarmo
+                entity_id: alarm_control_panel.your_alarm_panel
                 state: armed_home
         sequence:
-          - action: notify.claus_handy
+          - action: notify.your_phone
             data:
-              message: "🚨 Bewegung erkannt: Bewegungsmelder B3. Alarmanlage ist scharf."
+              message: "🚨 Motion detected by your configured motion sensor while the alarm is armed."
+
+# Replace all three example entity/service IDs with your own Home Assistant IDs.
