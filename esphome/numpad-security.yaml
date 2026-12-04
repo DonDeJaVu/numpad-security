@@ -1,0 +1,330 @@
+substitutions:
+  devicename: numpad-security
+  friendly_name: Numpad Security
+  alarm_entity: alarm_control_panel.alarmo
+  # Replace locally with your own PIN before flashing.
+  pin_code: "CHANGE_ME"
+
+esphome:
+  name: ${devicename}
+  friendly_name: ${friendly_name}
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    # Replace with a newly generated API encryption key.
+    key: "REPLACE_WITH_YOUR_API_ENCRYPTION_KEY"
+
+ota:
+  - platform: esphome
+    password: "REPLACE_WITH_YOUR_OTA_PASSWORD"
+
+wifi:
+  ssid: "REPLACE_WITH_YOUR_WIFI_SSID"
+  password: "REPLACE_WITH_YOUR_WIFI_PASSWORD"
+
+captive_portal:
+
+globals:
+  - id: failed_attempts
+    type: int
+    restore_value: no
+    initial_value: "0"
+
+  - id: keypad_locked
+    type: bool
+    restore_value: no
+    initial_value: "false"
+
+text_sensor:
+  - platform: template
+    name: "${friendly_name} Status"
+    id: keypad_status
+    update_interval: never
+
+  - platform: template
+    name: "${friendly_name} Letzte Aktion"
+    id: last_action
+    update_interval: never
+
+  - platform: homeassistant
+    id: ha_alarm_state
+    entity_id: ${alarm_entity}
+    on_value:
+      then:
+        - lambda: |-
+            if (x == "disarmed") {
+              id(keypad_status).publish_state("Bereit");
+            } else if (x == "armed_home") {
+              id(keypad_status).publish_state("Scharf (Home)");
+            } else if (x == "armed_away") {
+              id(keypad_status).publish_state("Scharf (Away)");
+            } else if (x == "triggered") {
+              id(keypad_status).publish_state("Alarm ausgeloest");
+            } else {
+              id(keypad_status).publish_state(x.c_str());
+            }
+        - if:
+            condition:
+              lambda: |-
+                return x == "disarmed";
+            then:
+              - script.stop: led_armed
+              - script.execute: led_ready
+            else:
+              - script.stop: led_armed
+              - script.execute: led_armed
+
+output:
+  - platform: gpio
+    pin: GPIO8
+    id: led_output
+
+switch:
+  - platform: output
+    id: status_led
+    output: led_output
+
+  - platform: gpio
+    id: buzzer
+    pin: GPIO10
+    restore_mode: ALWAYS_OFF
+
+script:
+  - id: led_ready
+    mode: restart
+    then:
+      - switch.turn_on: status_led
+
+  - id: led_off
+    mode: restart
+    then:
+      - switch.turn_off: status_led
+
+  - id: led_armed
+    mode: restart
+    then:
+      - while:
+          condition:
+            lambda: |-
+              return true;
+          then:
+            - switch.turn_on: status_led
+            - delay: 500ms
+            - switch.turn_off: status_led
+            - delay: 500ms
+
+  - id: led_error
+    mode: restart
+    then:
+      - repeat:
+          count: 6
+          then:
+            - switch.toggle: status_led
+            - delay: 120ms
+      - script.execute: led_ready
+
+  - id: led_keypress
+    mode: restart
+    then:
+      - switch.turn_off: status_led
+      - delay: 60ms
+      - switch.turn_on: status_led
+
+  - id: beep_short
+    mode: restart
+    then:
+      - switch.turn_on: buzzer
+      - delay: 40ms
+      - switch.turn_off: buzzer
+
+  - id: beep_ok
+    mode: restart
+    then:
+      - switch.turn_on: buzzer
+      - delay: 80ms
+      - switch.turn_off: buzzer
+      - delay: 60ms
+      - switch.turn_on: buzzer
+      - delay: 100ms
+      - switch.turn_off: buzzer
+
+  - id: beep_error
+    mode: restart
+    then:
+      - switch.turn_on: buzzer
+      - delay: 300ms
+      - switch.turn_off: buzzer
+
+  - id: start_lockout
+    mode: restart
+    then:
+      - lambda: |-
+          id(keypad_locked) = true;
+          id(keypad_status).publish_state("Gesperrt fuer 60s");
+      - repeat:
+          count: 60
+          then:
+            - switch.turn_on: status_led
+            - delay: 100ms
+            - switch.turn_off: status_led
+            - delay: 400ms
+      - lambda: |-
+          id(keypad_locked) = false;
+          id(failed_attempts) = 0;
+          id(keypad_status).publish_state("Bereit");
+      - script.execute: led_ready
+
+matrix_keypad:
+  id: alarm_pad
+  rows:
+    - pin: GPIO0
+    - pin: GPIO1
+    - pin: GPIO2
+    - pin: GPIO3
+  columns:
+    - pin:
+        number: GPIO4
+        mode:
+          input: true
+          pullup: true
+    - pin:
+        number: GPIO5
+        mode:
+          input: true
+          pullup: true
+    - pin:
+        number: GPIO6
+        mode:
+          input: true
+          pullup: true
+    - pin:
+        number: GPIO7
+        mode:
+          input: true
+          pullup: true
+  keys: "123A456B789C*0#D"
+  has_diodes: false
+
+  on_key:
+    - if:
+        condition:
+          lambda: |-
+            return !id(keypad_locked);
+        then:
+          - script.execute: beep_short
+          - script.execute: led_keypress
+
+key_collector:
+  - id: alarm_input
+    source_id: alarm_pad
+    start_keys: "ABD"
+    end_keys: "#"
+    end_key_required: true
+    back_keys: "*"
+    clear_keys: "C"
+    allowed_keys: "0123456789"
+    min_length: 4
+    max_length: 8
+    timeout: 10s
+
+    on_progress:
+      - if:
+          condition:
+            lambda: |-
+              return !id(keypad_locked);
+          then:
+            - lambda: |-
+                id(keypad_status).publish_state("Eingabe laeuft");
+
+    on_timeout:
+      - lambda: |-
+          id(keypad_status).publish_state("Timeout");
+      - script.execute: beep_error
+      - script.execute: led_error
+
+    on_result:
+      - if:
+          condition:
+            lambda: |-
+              return id(keypad_locked);
+          then:
+            - lambda: |-
+                id(keypad_status).publish_state("Noch gesperrt");
+            - script.execute: beep_error
+          else:
+            - if:
+                condition:
+                  lambda: |-
+                    std::string entered(x.begin(), x.end());
+                    return entered == "${pin_code}";
+                then:
+                  - lambda: |-
+                      id(failed_attempts) = 0;
+
+                  - if:
+                      condition:
+                        lambda: |-
+                          return start == 'A';
+                      then:
+                        - lambda: |-
+                            id(last_action).publish_state("arm_away");
+                            id(keypad_status).publish_state("Scharf (Away)");
+                        - homeassistant.action:
+                            action: alarm_control_panel.alarm_arm_away
+                            data:
+                              entity_id: ${alarm_entity}
+                        - script.stop: led_armed
+                        - script.execute: led_armed
+                        - script.execute: beep_ok
+
+                  - if:
+                      condition:
+                        lambda: |-
+                          return start == 'B';
+                      then:
+                        - lambda: |-
+                            id(last_action).publish_state("arm_home");
+                            id(keypad_status).publish_state("Scharf (Home)");
+                        - homeassistant.action:
+                            action: alarm_control_panel.alarm_arm_home
+                            data:
+                              entity_id: ${alarm_entity}
+                        - script.stop: led_armed
+                        - script.execute: led_armed
+                        - script.execute: beep_ok
+
+                  - if:
+                      condition:
+                        lambda: |-
+                          return start == 'D';
+                      then:
+                        - lambda: |-
+                            id(last_action).publish_state("disarm");
+                            id(keypad_status).publish_state("Unscharf");
+                        - homeassistant.action:
+                            action: alarm_control_panel.alarm_disarm
+                            data:
+                              entity_id: ${alarm_entity}
+                        - script.stop: led_armed
+                        - script.execute: led_ready
+                        - script.execute: beep_ok
+
+                else:
+                  - lambda: |-
+                      id(failed_attempts) += 1;
+                      id(keypad_status).publish_state("Falscher Code");
+                  - script.execute: beep_error
+                  - script.execute: led_error
+                  - if:
+                      condition:
+                        lambda: |-
+                          return id(failed_attempts) >= 3;
+                      then:
+                        - script.execute: start_lockout
