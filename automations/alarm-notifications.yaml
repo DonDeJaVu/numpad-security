@@ -1,0 +1,66 @@
+alias: Alarmanlage - Benachrichtigungen
+description: Example notifications for Alarmo and motion sensor B3
+mode: queued
+
+triggers:
+  - trigger: state
+    entity_id: alarm_control_panel.alarmo
+    to: armed_away
+    id: away
+
+  - trigger: state
+    entity_id: alarm_control_panel.alarmo
+    to: armed_home
+    id: home
+
+  - trigger: state
+    entity_id: alarm_control_panel.alarmo
+    to: disarmed
+    id: disarmed
+
+  - trigger: state
+    entity_id: binary_sensor.bewegungsmelder_b3_occupancy
+    to: "on"
+    id: motion
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: away
+        sequence:
+          - action: notify.claus_handy
+            data:
+              message: "🔴 Alarmanlage aktiviert: ABWESEND (Away)."
+
+      - conditions:
+          - condition: trigger
+            id: home
+        sequence:
+          - action: notify.claus_handy
+            data:
+              message: "🏠 Alarmanlage aktiviert: ZUHAUSE (Home)."
+
+      - conditions:
+          - condition: trigger
+            id: disarmed
+        sequence:
+          - action: notify.claus_handy
+            data:
+              message: "🟢 Alarmanlage deaktiviert."
+
+      - conditions:
+          - condition: trigger
+            id: motion
+          - condition: or
+            conditions:
+              - condition: state
+                entity_id: alarm_control_panel.alarmo
+                state: armed_away
+              - condition: state
+                entity_id: alarm_control_panel.alarmo
+                state: armed_home
+        sequence:
+          - action: notify.claus_handy
+            data:
+              message: "🚨 Bewegung erkannt: Bewegungsmelder B3. Alarmanlage ist scharf."
