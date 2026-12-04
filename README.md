@@ -1,5 +1,7 @@
 # ESP32 Numpad Security
 
+![ESP32 Numpad Security – English User Manual](docs/images/user-manual.svg)
+
 A DIY 4×4 keypad for controlling a Home Assistant Alarmo alarm panel using an ESP32-C3 and ESPHome.
 
 > **Project status:** This repository documents a working personal prototype. The firmware and GPIO assignments are based on that build. Verify the exact board pinout and electrical interface of your modules before reproducing it.
