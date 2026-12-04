@@ -1,7 +1,8 @@
 substitutions:
   devicename: numpad-security
   friendly_name: Numpad Security
-  alarm_entity: alarm_control_panel.alarmo
+  # Replace with your own Home Assistant Alarmo entity ID.
+  alarm_entity: alarm_control_panel.your_alarm_panel
   # Replace locally with your own PIN before flashing.
   pin_code: "CHANGE_ME"
 
